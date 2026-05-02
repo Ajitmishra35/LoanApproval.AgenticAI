@@ -1,0 +1,85 @@
+@page "/applications/create"
+@rendermode InteractiveServer
+@using LoanApproval.Application.DTOs
+@using LoanApproval.Application.Interfaces
+@using LoanApproval.Domain.Enums
+@inject ILoanApplicationService LoanService
+@inject NavigationManager Navigation
+
+<PageTitle>Create Loan Application</PageTitle>
+
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Application intake</p>
+        <h1>Create Loan Application</h1>
+    </div>
+</div>
+
+<EditForm Model="@_model" OnValidSubmit="SubmitAsync" class="panel">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <h2>Applicant Details</h2>
+    <div class="form-grid">
+        <label>Full name <InputText class="form-control" @bind-Value="_model.FullName" /></label>
+        <label>Email <InputText class="form-control" @bind-Value="_model.Email" /></label>
+        <label>Phone <InputText class="form-control" @bind-Value="_model.Phone" /></label>
+        <label>Date of birth <InputDate class="form-control" @bind-Value="_model.DateOfBirth" /></label>
+    </div>
+
+    <h2>Employment and Income</h2>
+    <div class="form-grid">
+        <label>Employment type <InputSelect class="form-select" @bind-Value="_model.EmploymentType">@foreach (var value in Enum.GetValues<EmploymentType>()) { <option value="@value">@value</option> }</InputSelect></label>
+        <label>Employer <InputText class="form-control" @bind-Value="_model.EmployerName" /></label>
+        <label>Employment months <InputNumber class="form-control" @bind-Value="_model.EmploymentDurationMonths" /></label>
+        <label>Monthly income <InputNumber class="form-control" @bind-Value="_model.MonthlyIncome" /></label>
+        <label>Existing monthly EMI <InputNumber class="form-control" @bind-Value="_model.ExistingMonthlyEmi" /></label>
+        <label>Credit score <InputNumber class="form-control" @bind-Value="_model.CreditScore" /></label>
+    </div>
+
+    <h2>Loan Details</h2>
+    <div class="form-grid">
+        <label>Loan type <InputSelect class="form-select" @bind-Value="_model.LoanType">@foreach (var value in Enum.GetValues<LoanType>()) { <option value="@value">@value</option> }</InputSelect></label>
+        <label>Requested amount <InputNumber class="form-control" @bind-Value="_model.RequestedLoanAmount" /></label>
+        <label>Property value <InputNumber class="form-control" @bind-Value="_model.PropertyValue" /></label>
+        <label>Down payment <InputNumber class="form-control" @bind-Value="_model.DownPaymentAmount" /></label>
+        <label>Term years <InputNumber class="form-control" @bind-Value="_model.LoanTermYears" /></label>
+        <label>Interest rate <InputNumber class="form-control" @bind-Value="_model.InterestRate" /></label>
+        <label class="wide">Purpose <InputText class="form-control" @bind-Value="_model.Purpose" /></label>
+    </div>
+
+    <h2>Documents and Compliance</h2>
+    <div class="check-grid">
+        <label><InputCheckbox @bind-Value="_model.HasKycDocument" /> KYC document</label>
+        <label><InputCheckbox @bind-Value="_model.HasIncomeProof" /> Income proof</label>
+        <label><InputCheckbox @bind-Value="_model.HasBankStatement" /> Bank statement</label>
+        <label><InputCheckbox @bind-Value="_model.HasTaxReturn" /> Tax return</label>
+        <label><InputCheckbox @bind-Value="_model.WatchlistHit" /> Watchlist hit</label>
+    </div>
+
+    <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Submit Application</button>
+        <a class="btn btn-outline-secondary" href="/applications">Cancel</a>
+    </div>
+</EditForm>
+
+@code {
+    private readonly CreateLoanApplicationDto _model = new()
+    {
+        FullName = "Demo Applicant",
+        Email = "demo@example.com",
+        Phone = "+91 90000 00000",
+        EmployerName = "Contoso",
+        MonthlyIncome = 125000,
+        ExistingMonthlyEmi = 35000,
+        RequestedLoanAmount = 4000000,
+        PropertyValue = 5500000,
+        DownPaymentAmount = 1500000
+    };
+
+    private async Task SubmitAsync()
+    {
+        var id = await LoanService.CreateAsync(_model);
+        Navigation.NavigateTo($"/applications/{id}");
+    }
+}

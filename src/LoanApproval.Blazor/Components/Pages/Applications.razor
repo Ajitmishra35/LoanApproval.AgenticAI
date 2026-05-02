@@ -1,0 +1,91 @@
+@page "/applications"
+@using LoanApproval.Application.DTOs
+@using LoanApproval.Application.Interfaces
+@inject ILoanApplicationService LoanService
+@inject ILoanApprovalOrchestrator Orchestrator
+
+<PageTitle>Applications</PageTitle>
+
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Underwriting queue</p>
+        <h1>Loan Applications</h1>
+    </div>
+    <a class="btn btn-primary" href="/applications/create">New Application</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_message))
+{
+    <div class="alert alert-info">@_message</div>
+}
+
+<section class="panel">
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Application ID</th>
+                    <th>Applicant</th>
+                    <th>Loan Type</th>
+                    <th>Amount</th>
+                    <th>Credit</th>
+                    <th>DTI</th>
+                    <th>LTV</th>
+                    <th>Risk</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var app in _applications)
+                {
+                    <tr>
+                        <td class="mono">@app.LoanApplicationId.ToString()[..8]</td>
+                        <td>@app.ApplicantName</td>
+                        <td>@app.LoanType</td>
+                        <td>@app.RequestedAmount.ToString("N0")</td>
+                        <td>@app.CreditScore</td>
+                        <td>@app.DebtToIncomeRatio?.ToString("N1")%</td>
+                        <td>@app.LoanToValueRatio?.ToString("N1")%</td>
+                        <td><StatusBadge Value="@app.RiskLevel" /></td>
+                        <td><StatusBadge Value="@app.Status" /></td>
+                        <td class="actions">
+                            <a class="btn btn-outline-secondary btn-sm" href="/applications/@app.LoanApplicationId">View</a>
+                            <button class="btn btn-primary btn-sm" disabled="@_busy" @onclick="() => RunReview(app.LoanApplicationId)">Run AI Review</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    private IReadOnlyList<LoanApplicationListItemDto> _applications = [];
+    private bool _busy;
+    private string? _message;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync() => _applications = await LoanService.GetListAsync();
+
+    private async Task RunReview(Guid id)
+    {
+        _busy = true;
+        _message = null;
+        try
+        {
+            var result = await Orchestrator.RunFullReviewAsync(id);
+            _message = result.Message;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _message = $"Review could not be completed: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

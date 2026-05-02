@@ -1,0 +1,143 @@
+@page "/applications/{Id:guid}"
+@rendermode InteractiveServer
+@using LoanApproval.Application.Interfaces
+@using LoanApproval.Domain.Entities
+@using LoanApproval.Domain.Enums
+@using LoanApproval.Domain.Services
+@inject ILoanApplicationService LoanService
+@inject ILoanApprovalOrchestrator Orchestrator
+@inject IAuditTrailService AuditTrail
+
+<PageTitle>Application Details</PageTitle>
+
+@if (_application is null)
+{
+    <p>Loading application...</p>
+}
+else
+{
+    <div class="page-header">
+        <div>
+            <p class="eyebrow">Application @_application.LoanApplicationId.ToString()[..8]</p>
+            <h1>@_application.Applicant.FullName</h1>
+            <p class="text-muted">@_application.LoanType · @_application.RequestedLoanAmount.ToString("N0") requested</p>
+        </div>
+        <div class="button-row">
+            <button class="btn btn-primary" disabled="@_busy" @onclick="RunReview">Run AI Agent Review</button>
+            <button class="btn btn-success" disabled="@_busy" @onclick="() => HumanDecision(ApplicationStatus.HumanApproved)">Human Approve</button>
+            <button class="btn btn-danger" disabled="@_busy" @onclick="() => HumanDecision(ApplicationStatus.HumanRejected)">Human Reject</button>
+            <button class="btn btn-warning" disabled="@_busy" @onclick="() => HumanDecision(ApplicationStatus.ManualReviewRequired)">Manual Review</button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <div class="alert alert-info">@_message</div>
+    }
+
+    <div class="details-grid">
+        <section class="panel">
+            <h2>Applicant Profile</h2>
+            <dl>
+                <dt>Email</dt><dd>@_application.Applicant.Email</dd>
+                <dt>Monthly Income</dt><dd>@_application.Applicant.MonthlyIncome.ToString("N0")</dd>
+                <dt>Existing EMI</dt><dd>@_application.Applicant.ExistingMonthlyEmi.ToString("N0")</dd>
+                <dt>Credit Score</dt><dd>@_application.Applicant.CreditScore</dd>
+                <dt>Employment</dt><dd>@_application.Applicant.EmploymentDurationMonths months at @_application.Applicant.EmployerName</dd>
+                <dt>Status</dt><dd><StatusBadge Value="@_application.Status" /></dd>
+            </dl>
+        </section>
+
+        <section class="panel">
+            <h2>Loan and Documents</h2>
+            <dl>
+                <dt>Property Value</dt><dd>@_application.PropertyValue.ToString("N0")</dd>
+                <dt>Down Payment</dt><dd>@_application.DownPaymentAmount.ToString("N0")</dd>
+                <dt>Term</dt><dd>@_application.LoanTermYears years</dd>
+                <dt>Interest Rate</dt><dd>@_application.InterestRate%</dd>
+            </dl>
+            <div class="doc-list">
+                <StatusBadge Value="@(_application.Applicant.HasKycDocument ? ComplianceStatus.Passed : ComplianceStatus.ManualReviewRequired)" /> KYC
+                <StatusBadge Value="@(_application.Applicant.HasIncomeProof ? ComplianceStatus.Passed : ComplianceStatus.ManualReviewRequired)" /> Income proof
+                <StatusBadge Value="@(_application.Applicant.HasBankStatement ? ComplianceStatus.Passed : ComplianceStatus.ManualReviewRequired)" /> Bank statement
+                <StatusBadge Value="@(_application.Applicant.HasTaxReturn ? ComplianceStatus.Passed : ComplianceStatus.ManualReviewRequired)" /> Tax return
+            </div>
+        </section>
+    </div>
+
+    <section class="panel mt-4">
+        <div class="section-title">
+            <h2>AI Review Result</h2>
+            @if (_review is not null) { <StatusBadge Value="@_review.DecisionRecommendation.RecommendationType" /> }
+        </div>
+        @if (_review is null)
+        {
+            var compliance = ComplianceRuleEvaluator.Evaluate(_application);
+            var risk = LoanRiskCalculator.Calculate(_application);
+            <p class="text-muted">Run the AI agent review to create a full recommendation and audit trail. Current deterministic risk is <strong>@risk.RiskLevel</strong>, DTI @risk.DebtToIncomeRatio.ToString("N1")%, LTV @risk.LoanToValueRatio.ToString("N1")%, compliance @compliance.ComplianceStatus.</p>
+        }
+        else
+        {
+            <div class="review-grid">
+                <ResultBlock Title="Applicant Profile Agent" Body="@_review.ApplicantProfileAnalysis.Summary" Items="@_review.ApplicantProfileAnalysis.Concerns" />
+                <ResultBlock Title="Compliance Agent" Body="@_review.ComplianceAssessment.Explanation" Items="@_review.ComplianceAssessment.ManualReviewRules.Concat(_review.ComplianceAssessment.FailedRules).ToList()" />
+                <ResultBlock Title="Risk Agent" Body="@_review.RiskAssessmentResult.Explanation" Items="@_review.RiskAssessmentResult.RiskFlags" />
+                <ResultBlock Title="Decision Agent" Body="@_review.DecisionRecommendation.DetailedExplanation" Items="@_review.DecisionRecommendation.NextBestActions" />
+            </div>
+        }
+    </section>
+
+    <section class="panel mt-4">
+        <h2>Audit Trail</h2>
+        <div class="timeline">
+            @foreach (var entry in _audit)
+            {
+                <div class="timeline-entry">
+                    <strong>@entry.AgentName</strong>
+                    <span>@entry.Timestamp.LocalDateTime.ToString("g") · @entry.StepName</span>
+                    <p>@entry.OutputSummary</p>
+                    @if (!string.IsNullOrWhiteSpace(entry.Notes)) { <small>@entry.Notes</small> }
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private LoanApplication? _application;
+    private LoanApproval.Application.DTOs.LoanReviewResultDto? _review;
+    private IReadOnlyList<AuditTrailEntry> _audit = [];
+    private bool _busy;
+    private string? _message;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _application = await LoanService.GetDetailsAsync(Id);
+        _audit = await AuditTrail.GetAsync(Id);
+    }
+
+    private async Task RunReview()
+    {
+        _busy = true;
+        try
+        {
+            _review = await Orchestrator.RunFullReviewAsync(Id);
+            _message = _review.Message;
+            await LoadAsync();
+        }
+        catch (Exception ex) { _message = $"Review failed: {ex.Message}"; }
+        finally { _busy = false; }
+    }
+
+    private async Task HumanDecision(ApplicationStatus status)
+    {
+        _busy = true;
+        await LoanService.UpdateHumanDecisionAsync(Id, status);
+        _message = $"Human decision recorded: {status}.";
+        await LoadAsync();
+        _busy = false;
+    }
+}

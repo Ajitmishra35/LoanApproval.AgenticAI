@@ -1,0 +1,54 @@
+@page "/"
+@using LoanApproval.Application.DTOs
+@using LoanApproval.Application.Interfaces
+@inject ILoanApplicationService LoanService
+
+<PageTitle>Loan Approval Dashboard</PageTitle>
+
+<div class="page-header">
+    <div>
+        <p class="eyebrow">Human-in-the-loop underwriting</p>
+        <h1>AI Agent Loan Approval Dashboard</h1>
+        <p class="text-muted">Agents analyze applications, explain risks, and keep audit evidence while humans make the final decision.</p>
+    </div>
+    <a class="btn btn-primary" href="/applications/create">Submit Application</a>
+</div>
+
+@if (_metrics is null)
+{
+    <p>Loading dashboard...</p>
+}
+else
+{
+    <div class="metric-grid">
+        <MetricCard Title="Total Applications" Value="@_metrics.TotalApplications" Tone="neutral" />
+        <MetricCard Title="Pending AI Review" Value="@_metrics.PendingAiReview" Tone="info" />
+        <MetricCard Title="Manual Review" Value="@_metrics.ManualReviewRequired" Tone="warning" />
+        <MetricCard Title="Recommended Approvals" Value="@_metrics.RecommendedApprovals" Tone="success" />
+        <MetricCard Title="Recommended Rejections" Value="@_metrics.RecommendedRejections" Tone="danger" />
+        <MetricCard Title="High Risk" Value="@_metrics.HighRiskApplications" Tone="danger" />
+    </div>
+
+    <section class="panel mt-4">
+        <div class="section-title">
+            <h2>Agentic Workflow</h2>
+            <a href="/applications" class="btn btn-outline-secondary btn-sm">Open queue</a>
+        </div>
+        <div class="workflow">
+            <span>Applicant Profile</span>
+            <span>Compliance Rules</span>
+            <span>Risk Assessment</span>
+            <span>Decision Recommendation</span>
+            <span>Audit Trail</span>
+        </div>
+    </section>
+}
+
+@code {
+    private DashboardMetricsDto? _metrics;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _metrics = await LoanService.GetDashboardMetricsAsync();
+    }
+}

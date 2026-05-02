@@ -1,0 +1,17 @@
+@using LoanApproval.Domain.Enums
+
+<span class="status-badge @CssClass">@Text</span>
+
+@code {
+    [Parameter] public object? Value { get; set; }
+
+    private string Text => Value?.ToString() ?? "Unknown";
+
+    private string CssClass => Value switch
+    {
+        ApplicationStatus.RecommendedApproval or ApplicationStatus.HumanApproved or RecommendationType.Approve or RiskLevel.Low or ComplianceStatus.Passed => "status-success",
+        ApplicationStatus.ManualReviewRequired or RecommendationType.ManualReview or RiskLevel.Medium or ComplianceStatus.ManualReviewRequired => "status-warning",
+        ApplicationStatus.RecommendedRejection or ApplicationStatus.HumanRejected or RecommendationType.Reject or RiskLevel.High or ComplianceStatus.Failed => "status-danger",
+        _ => "status-neutral"
+    };
+}

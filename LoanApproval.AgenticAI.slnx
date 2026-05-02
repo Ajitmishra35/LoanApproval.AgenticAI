@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LoanApproval.Application/LoanApproval.Application.csproj" />
+    <Project Path="src/LoanApproval.Blazor/LoanApproval.Blazor.csproj" />
+    <Project Path="src/LoanApproval.Domain/LoanApproval.Domain.csproj" />
+    <Project Path="src/LoanApproval.Infrastructure/LoanApproval.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LoanApproval.Tests/LoanApproval.Tests.csproj" />
+  </Folder>
+</Solution>

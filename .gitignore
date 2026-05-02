@@ -1,0 +1,25 @@
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build and publish output
+artifacts/
+publish/
+
+# Local secrets and environment files
+.env
+.env.*
+secrets.json
+appsettings.Local.json
+
+# Azure and Docker local state
+.azure/
+*.tar
+
+# Logs
+*.log
